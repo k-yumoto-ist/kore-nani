@@ -1,0 +1,183 @@
+import { FormEvent, useEffect, useRef, useState } from 'react'
+import { findWord, type WordEntry } from './lib/words'
+import { searchImages, type SearchImage } from './services/imageSearch'
+
+type Screen = 'home' | 'input' | 'listening' | 'loading' | 'result' | 'voice-error'
+
+export default function App() {
+  const [screen, setScreen] = useState<Screen>('home')
+  const [input, setInput] = useState('')
+  const [word, setWord] = useState<WordEntry | null>(null)
+  const [images, setImages] = useState<SearchImage[]>([])
+  const [imageFailed, setImageFailed] = useState(false)
+  const recognitionRef = useRef<SpeechRecognition | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => () => recognitionRef.current?.abort(), [])
+
+  const runSearch = async (rawKeyword: string) => {
+    const entry = findWord(rawKeyword)
+    if (!entry.name) return
+    setWord(entry)
+    setImages([])
+    setImageFailed(false)
+    setScreen('loading')
+    try {
+      const found = await searchImages(entry.imageQuery)
+      setImages(found)
+      setImageFailed(found.length === 0)
+    } catch {
+      setImageFailed(true)
+    }
+    setScreen('result')
+  }
+
+  const startVoiceSearch = () => {
+    const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition
+    if (!Recognition) {
+      setScreen('input')
+      window.setTimeout(() => inputRef.current?.focus(), 100)
+      return
+    }
+
+    const recognition = new Recognition()
+    recognitionRef.current = recognition
+    recognition.lang = 'ja-JP'
+    recognition.interimResults = false
+    recognition.continuous = false
+    recognition.onresult = (event) => {
+      const transcript = event.results[0]?.[0]?.transcript ?? ''
+      if (transcript) void runSearch(transcript)
+      else setScreen('voice-error')
+    }
+    recognition.onerror = () => setScreen('voice-error')
+    recognition.onend = () => { recognitionRef.current = null }
+    setScreen('listening')
+    try { recognition.start() } catch { setScreen('voice-error') }
+  }
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (input.trim()) void runSearch(input)
+  }
+
+  const speak = () => {
+    if (!word || !('speechSynthesis' in window)) return
+    window.speechSynthesis.cancel()
+    const message = new SpeechSynthesisUtterance(`${word.name}。${word.description.replace(/\n/g, '。')}`)
+    message.lang = 'ja-JP'
+    message.rate = 0.82
+    message.pitch = 1.08
+    window.speechSynthesis.speak(message)
+  }
+
+  const goHome = () => {
+    recognitionRef.current?.abort()
+    window.speechSynthesis?.cancel()
+    setInput('')
+    setScreen('home')
+  }
+
+  return (
+    <main className="app-shell">
+      <div className="sun sun-one" aria-hidden="true" />
+      <div className="sun sun-two" aria-hidden="true" />
+
+      {screen === 'home' && (
+        <section className="screen home-screen" aria-labelledby="home-title">
+          <div className="brand">これなに？</div>
+          <div className="mascot" aria-hidden="true"><span>?</span></div>
+          <h1 id="home-title">なにを<br />さがす？</h1>
+          <div className="home-actions">
+            <button className="choice-button voice-button" onClick={startVoiceSearch}>
+              <span className="button-icon" aria-hidden="true">🎤</span>
+              <span>しゃべって<br />さがす</span>
+            </button>
+            <button className="choice-button type-button" onClick={() => setScreen('input')}>
+              <span className="button-icon" aria-hidden="true">⌨️</span>
+              <span>ひらがなで<br />さがす</span>
+            </button>
+          </div>
+        </section>
+      )}
+
+      {screen === 'input' && (
+        <section className="screen input-screen" aria-labelledby="input-title">
+          <button className="back-button" onClick={goHome} aria-label="おうちに もどる">‹</button>
+          <div className="small-icon" aria-hidden="true">⌨️</div>
+          <h1 id="input-title">なまえを<br />いれてね</h1>
+          {!window.SpeechRecognition && !window.webkitSpeechRecognition && (
+            <p className="hint">こえが つかえないから<br />ここに いれてね</p>
+          )}
+          <form onSubmit={submit} className="search-form">
+            <label className="sr-only" htmlFor="keyword">さがすものの なまえ</label>
+            <input
+              ref={inputRef}
+              id="keyword"
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              placeholder="じょうろ"
+              autoComplete="off"
+              enterKeyHint="search"
+              autoCapitalize="none"
+            />
+            <button className="search-button" disabled={!input.trim()} type="submit">🔍&nbsp; さがす</button>
+          </form>
+        </section>
+      )}
+
+      {screen === 'listening' && (
+        <section className="screen center-screen" aria-live="polite">
+          <div className="listening-orbit"><span>🎤</span><i /><i /><i /></div>
+          <h1>きいてるよ！</h1>
+          <p className="prompt">なまえを おしえてね</p>
+          <button className="quiet-button" onClick={goHome}>やめる</button>
+        </section>
+      )}
+
+      {screen === 'loading' && (
+        <section className="screen center-screen" aria-live="polite">
+          <div className="bouncing-search" aria-hidden="true">🔍</div>
+          <h1>さがしてるよ</h1>
+          <p className="prompt">ちょっと まってね</p>
+        </section>
+      )}
+
+      {screen === 'voice-error' && (
+        <section className="screen center-screen" aria-labelledby="error-title">
+          <div className="small-icon" aria-hidden="true">👂</div>
+          <h1 id="error-title">もういちど<br />おしえてね</h1>
+          <p className="prompt">うまく きこえなかったよ</p>
+          <button className="search-button retry-button" onClick={startVoiceSearch}>🎤&nbsp; もういちど</button>
+          <button className="text-link-button" onClick={() => setScreen('input')}>⌨️ ひらがなで さがす</button>
+        </section>
+      )}
+
+      {screen === 'result' && word && (
+        <section className="screen result-screen" aria-labelledby="result-title">
+          <div className="result-topline"><span>みつけた！</span><span aria-hidden="true">✨</span></div>
+          <h1 id="result-title">{word.name}</h1>
+
+          {images.length > 0 && (
+            <div className={`image-grid image-count-${images.length}`}>
+              {images.map((image, index) => (
+                <figure key={image.url} className={index === 0 ? 'main-image' : ''}>
+                  <img src={image.url} alt={`${word.name}の しゃしん ${index + 1}`} onError={(event) => { event.currentTarget.closest('figure')?.remove() }} />
+                  {image.sourceUrl && <a href={image.sourceUrl} target="_blank" rel="noreferrer" aria-label="しゃしんの じょうほう">ⓘ</a>}
+                </figure>
+              ))}
+            </div>
+          )}
+
+          {imageFailed && (
+            <div className="no-image" role="status"><span aria-hidden="true">🖼️</span>しゃしんが<br />みつからなかったよ</div>
+          )}
+
+          <button className="speak-button" onClick={speak}>🔊&nbsp; きいてみる</button>
+          <p className="description">{word.description}</p>
+          <button className="home-button" onClick={goHome}>🏠&nbsp; もういちど さがす</button>
+        </section>
+      )}
+    </main>
+  )
+}
