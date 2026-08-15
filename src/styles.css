@@ -77,6 +77,12 @@ h1 { margin: 20px 0 0; font-size: clamp(2.3rem, 11vw, 3.6rem); line-height: 1.25
 .retry-button { width: min(100%, 340px); margin-top: 36px; }
 .text-link-button { margin-top: 24px; background: transparent; box-shadow: none; text-decoration: underline; text-underline-offset: 5px; }
 
+.choices-screen h1 { margin-top: 28px; }
+.choice-cards { width: 100%; margin-top: 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.concept-choice-card { min-height: 205px; padding: 10px; border: 0; border-radius: 26px; background: white; box-shadow: 0 7px 0 #ddd3b9; color: var(--ink); font-size: 1.25rem; }
+.concept-choice-card img { width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 18px; }
+.concept-choice-card span { display: block; margin: 8px 0 4px; }
+
 .result-screen { padding-left: 18px; padding-right: 18px; }
 .result-topline { width: 100%; display: flex; justify-content: space-between; align-items: center; color: #e75d54; font-size: 1rem; }
 .result-screen h1 { margin: 4px 0 16px; font-size: clamp(2.6rem, 13vw, 4rem); }
@@ -89,9 +95,35 @@ h1 { margin: 20px 0 0; font-size: clamp(2.3rem, 11vw, 3.6rem); line-height: 1.25
 .no-image { width: 100%; min-height: 230px; display: grid; place-items: center; padding: 32px; border-radius: 24px; background: #eee9dc; color: #6e7474; text-align: center; font-size: 1.25rem; line-height: 1.7; }
 .no-image span { font-size: 4rem; }
 .speak-button { width: min(100%, 310px); min-height: 62px; margin-top: 20px; border: 0; border-radius: 20px; background: var(--yellow); color: #59420c; box-shadow: 0 6px 0 #d9ac1f; font-size: 1.25rem; }
+.change-image-button { width: min(100%, 310px); min-height: 58px; margin-top: 18px; border: 3px solid var(--coral); border-radius: 20px; background: white; color: #bd4a42; box-shadow: 0 5px 0 #e7b4ab; font-size: 1.1rem; }
+.change-image-button + .speak-button { margin-top: 14px; }
 .description { min-height: 56px; margin: 20px 0; white-space: pre-line; text-align: center; font-family: 'Kiwi Maru', 'M PLUS Rounded 1c', sans-serif; font-size: 1.2rem; line-height: 1.65; }
 .home-button { width: 100%; min-height: 68px; margin-top: auto; border: 0; border-radius: 22px; background: var(--blue); color: white; box-shadow: 0 7px 0 #25869c; font-size: 1.17rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+.dictionary-review { min-height: 100dvh; padding: 24px; background: #f5f7f8; color: #263238; }
+.dictionary-review-header { position: sticky; z-index: 3; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: -24px -24px 20px; padding: 18px 24px; background: rgba(255,255,255,.96); box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+.dictionary-review-header strong { display: block; font-size: 1.2rem; }
+.dictionary-review-header span { display: block; margin-top: 3px; color: #68767b; font-size: .85rem; }
+.dictionary-review-header a, .dictionary-card a { color: #167890; }
+.dictionary-filters { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(180px, 280px); gap: 12px; margin: 0 auto 20px; max-width: 1400px; }
+.dictionary-filters input, .dictionary-filters select { min-height: 48px; padding: 0 14px; border: 1px solid #cad2d6; border-radius: 12px; background: white; }
+.dictionary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; max-width: 1400px; margin: auto; }
+.dictionary-card { overflow: hidden; padding: 12px; border-radius: 18px; background: white; box-shadow: 0 3px 14px rgba(38,50,56,.09); content-visibility: auto; contain-intrinsic-size: 360px; }
+.dictionary-image-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.dictionary-image-wrap { position: relative; overflow: hidden; aspect-ratio: 4 / 3; border-radius: 12px; background: #edf0ec; }
+.dictionary-image-wrap img { width: 100%; height: 100%; object-fit: contain; }
+.dictionary-image-wrap a { position: absolute; right: 7px; bottom: 6px; padding: 3px 6px; border-radius: 7px; background: rgba(255,255,255,.9); font-size: .68rem; }
+.review-status { position: absolute; top: 8px; right: 8px; padding: 4px 8px; border-radius: 999px; background: #fff3ba; color: #715b00; font-size: .72rem; }
+.status-ready { background: #d8f4e5; color: #17663e; }
+.status-fallback { background: #ffe0dc; color: #923d33; }
+.dictionary-card h2 { margin: 12px 0 4px; font-size: 1.2rem; }
+.dictionary-card h2 small { color: #718086; font-size: .75rem; }
+.dictionary-card p { margin: 7px 0; line-height: 1.45; font-size: .86rem; }
+.dictionary-pagination { display: flex; align-items: center; justify-content: center; gap: 16px; padding: 24px 0 8px; }
+.dictionary-pagination button { min-width: 96px; min-height: 44px; border: 0; border-radius: 12px; background: #167890; color: white; font-weight: 700; }
+.dictionary-pagination button:disabled { background: #b7c1c4; }
+.dictionary-category, .dictionary-meta { color: #718086; }
 
 @media (max-height: 700px) {
   .mascot { width: 68px; height: 68px; margin-top: 2vh; }
@@ -103,6 +135,14 @@ h1 { margin: 20px 0 0; font-size: clamp(2.3rem, 11vw, 3.6rem); line-height: 1.25
   .image-grid figure { height: 90px; }
   .speak-button { margin-top: 13px; }
   .description { margin: 12px 0; }
+}
+
+@media (max-width: 640px) {
+  .dictionary-review { padding: 14px; }
+  .dictionary-review-header { margin: -14px -14px 14px; padding: 14px; }
+  .dictionary-filters { grid-template-columns: 1fr; }
+  .dictionary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .dictionary-card { padding: 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

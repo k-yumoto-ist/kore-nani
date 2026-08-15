@@ -1,33 +1,58 @@
 import { FormEvent, useEffect, useRef, useState } from 'react'
-import { resolveConcept, type WordEntry } from './lib/words'
-import { getDisplayImages, getFallbackIllustration, type SearchImage } from './services/imageSearch'
+import { resolveWord, type WordEntry } from './lib/words'
+import { getDisplayImagesForConcept, getFallbackIllustration, type SearchImage } from './services/imageSearch'
+import DevDictionary from './components/DevDictionary'
 
-type Screen = 'home' | 'input' | 'listening' | 'loading' | 'result' | 'voice-error'
+type Screen = 'home' | 'input' | 'listening' | 'loading' | 'result' | 'voice-error' | 'choices'
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('home')
   const [input, setInput] = useState('')
   const [word, setWord] = useState<WordEntry | null>(null)
   const [images, setImages] = useState<SearchImage[]>([])
+  const [imageIndex, setImageIndex] = useState(0)
+  const [choices, setChoices] = useState<WordEntry[]>([])
+  const [choiceTitle, setChoiceTitle] = useState('どっちかな？')
+  const [locationHash, setLocationHash] = useState(() => window.location.hash)
   const recognitionRef = useRef<SpeechRecognition | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => () => recognitionRef.current?.abort(), [])
+  useEffect(() => {
+    const updateHash = () => setLocationHash(window.location.hash)
+    window.addEventListener('hashchange', updateHash)
+    return () => window.removeEventListener('hashchange', updateHash)
+  }, [])
 
-  const runSearch = async (rawKeyword: string) => {
-    if (!rawKeyword.trim()) return
+  const loadConcept = async (concept: WordEntry) => {
+    setWord(concept)
     setImages([])
+    setImageIndex(0)
     setScreen('loading')
     try {
-      const result = await getDisplayImages(rawKeyword)
-      setWord(result.concept)
-      setImages(result.images)
+      setImages(await getDisplayImagesForConcept(concept))
     } catch {
-      const concept = resolveConcept(rawKeyword)
-      setWord(concept)
       setImages([getFallbackIllustration(concept)])
     }
     setScreen('result')
+  }
+
+  const runSearch = async (rawKeyword: string, offerVoiceSuggestions = false) => {
+    if (!rawKeyword.trim()) return
+    const resolution = resolveWord(rawKeyword)
+    if (resolution.kind === 'ambiguous') {
+      setChoices(resolution.concepts)
+      setChoiceTitle('どっちかな？')
+      setScreen('choices')
+      return
+    }
+    if (resolution.kind === 'unknown' && offerVoiceSuggestions && resolution.suggestions.length > 0) {
+      setChoices(resolution.suggestions)
+      setChoiceTitle('これかな？')
+      setScreen('choices')
+      return
+    }
+    await loadConcept(resolution.concept)
   }
 
   const startVoiceSearch = () => {
@@ -45,7 +70,7 @@ export default function App() {
     recognition.continuous = false
     recognition.onresult = (event) => {
       const transcript = event.results[0]?.[0]?.transcript ?? ''
-      if (transcript) void runSearch(transcript)
+      if (transcript) void runSearch(transcript, true)
       else setScreen('voice-error')
     }
     recognition.onerror = () => setScreen('voice-error')
@@ -73,7 +98,23 @@ export default function App() {
     recognitionRef.current?.abort()
     window.speechSynthesis?.cancel()
     setInput('')
+    setChoices([])
+    setImageIndex(0)
     setScreen('home')
+  }
+
+  if (locationHash === '#/dev/dictionary') return <DevDictionary />
+
+  const activeImage = images[imageIndex] ?? images[0]
+
+  const choiceLabel = (concept: WordEntry) => {
+    if (concept.id === 'chopsticks') return 'たべる はし'
+    if (concept.id === 'bridge') return 'わたる はし'
+    if (concept.id === 'candy') return 'たべる あめ'
+    if (concept.id === 'rain') return 'そらからの あめ'
+    if (concept.id === 'bradawl') return 'どうぐの きり'
+    if (concept.id === 'fog') return 'もやの きり'
+    return concept.name
   }
 
   return (
@@ -151,31 +192,54 @@ export default function App() {
         </section>
       )}
 
+      {screen === 'choices' && (
+        <section className="screen choices-screen" aria-labelledby="choices-title">
+          <button className="back-button" onClick={goHome} aria-label="おうちに もどる">‹</button>
+          <h1 id="choices-title">{choiceTitle}</h1>
+          <div className="choice-cards">
+            {choices.map((concept) => {
+              const preview = getFallbackIllustration(concept)
+              return (
+                <button key={concept.id} className="concept-choice-card" onClick={() => void loadConcept(concept)}>
+                  <img src={preview.url} alt="" />
+                  <span>{choiceLabel(concept)}</span>
+                </button>
+              )
+            })}
+          </div>
+          <button className="text-link-button" onClick={() => setScreen('input')}>⌨️ いれなおす</button>
+        </section>
+      )}
+
       {screen === 'result' && word && (
         <section className="screen result-screen" aria-labelledby="result-title">
           <div className="result-topline"><span>みつけた！</span><span aria-hidden="true">✨</span></div>
           <h1 id="result-title">{word.name}</h1>
 
-          {images.length > 0 && (
-            <div className={`image-grid image-count-${images.length}`}>
-              {images.map((image, index) => (
-                <figure key={image.url} className={index === 0 ? 'main-image' : ''}>
+          {activeImage && (
+            <div className="image-grid image-count-1">
+                <figure className="main-image">
                   <img
-                    src={image.url}
-                    alt={image.alt}
+                    key={activeImage.url}
+                    src={activeImage.url}
+                    alt={activeImage.alt}
                     onError={(event) => {
                       if (event.currentTarget.dataset.fallbackApplied !== 'true') {
                         event.currentTarget.dataset.fallbackApplied = 'true'
-                        event.currentTarget.src = image.fallbackUrl
+                        event.currentTarget.src = activeImage.fallbackUrl
                       }
                     }}
                   />
-                  {image.sourceUrl && <a href={image.sourceUrl} target="_blank" rel="noreferrer" aria-label="しゃしんの じょうほう">ⓘ</a>}
+                  {activeImage.sourceUrl && <a href={activeImage.sourceUrl} target="_blank" rel="noreferrer" aria-label="しゃしんの じょうほう">ⓘ</a>}
                 </figure>
-              ))}
             </div>
           )}
 
+          {images.length > 1 && (
+            <button className="change-image-button" onClick={() => setImageIndex((current) => (current + 1) % images.length)}>
+              🔄&nbsp; ちがう えをみる
+            </button>
+          )}
           <button className="speak-button" onClick={speak}>🔊&nbsp; きいてみる</button>
           <p className="description">{word.description}</p>
           <button className="home-button" onClick={goHome}>🏠&nbsp; もういちど さがす</button>

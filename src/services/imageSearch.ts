@@ -1,14 +1,16 @@
-import { resolveConcept, type Concept } from '../lib/words'
+import { resolveConcept, type Concept, type ConceptImage } from '../lib/words'
 import { getFallbackIllustrationUrl } from './fallbackIllustrations'
 import { hasLikelyVisualSubject } from './imageVisualFilter'
 
 export type ImageKind = 'representative' | 'photo' | 'illustration' | 'fallback'
+export type ImageRole = 'primary' | 'secondary' | 'illustration' | 'discovered'
 
 export type SearchImage = {
   url: string
   sourceUrl: string
   alt: string
   kind: ImageKind
+  role: ImageRole
   fallbackUrl: string
 }
 
@@ -21,8 +23,10 @@ type Candidate = SearchImage & {
 
 type WikipediaResponse = {
   query?: { pages?: Record<string, {
+    index?: number
     title?: string
     pageimage?: string
+    fullurl?: string
     thumbnail?: { source?: string; width?: number; height?: number }
   }> }
 }
@@ -46,13 +50,13 @@ const NEGATIVE_QUERY = '-kanji -stroke -writing -calligraphy -漢字 -書き順 
 
 async function getJson<T>(url: string, timeout = 7000): Promise<T> {
   const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), timeout)
+  const timer = globalThis.setTimeout(() => controller.abort(), timeout)
   try {
     const response = await fetch(url, { signal: controller.signal })
     if (!response.ok) throw new Error('image service unavailable')
     return await response.json() as T
   } finally {
-    window.clearTimeout(timer)
+    globalThis.clearTimeout(timer)
   }
 }
 
@@ -64,10 +68,10 @@ function plainText(value = ''): string {
 }
 
 export function isBadCandidate(candidate: Pick<Candidate, 'title' | 'description' | 'url' | 'width' | 'height'>, concept: Concept): boolean {
-  const searchable = `${candidate.title} ${candidate.description} ${decodeURIComponent(candidate.url)}`
-    .normalize('NFKC').toLowerCase()
+  let decodedUrl = candidate.url
+  try { decodedUrl = decodeURIComponent(candidate.url) } catch { /* malformed URL is checked as-is */ }
+  const searchable = `${candidate.title} ${candidate.description} ${decodedUrl}`.normalize('NFKC').toLowerCase()
   if (concept.excludeKeywords.some((keyword) => searchable.includes(keyword.toLowerCase()))) return true
-
   const width = candidate.width ?? 0
   const height = candidate.height ?? 0
   if (width > 0 && height > 0) {
@@ -77,55 +81,107 @@ export function isBadCandidate(candidate: Pick<Candidate, 'title' | 'description
   return false
 }
 
-export async function fetchRepresentativeImage(concept: Concept): Promise<Candidate | null> {
-  if (concept.representativeFile) {
-    const params = new URLSearchParams({
-      action: 'query', format: 'json', origin: '*', prop: 'imageinfo',
-      titles: concept.representativeFile, iiprop: 'url|mime|size', iiurlwidth: '1100',
-    })
-    const data = await getJson<CommonsResponse>(`${COMMONS_ENDPOINT}?${params}`)
-    const page = Object.values(data.query?.pages ?? {})[0]
-    const info = page?.imageinfo?.[0]
-    if (!info?.thumburl) return null
-    const fallbackUrl = getFallbackIllustrationUrl(concept)
-    const candidate: Candidate = {
-      url: info.thumburl,
-      sourceUrl: info.descriptionurl ?? '',
-      alt: `${concept.name}の しゃしん`,
-      kind: 'representative',
-      fallbackUrl,
-      title: page.title ?? concept.representativeFile,
-      description: '',
-      width: info.thumbwidth,
-      height: info.thumbheight,
-    }
-    return isBadCandidate(candidate, concept) ? null : candidate
-  }
+function wikipediaSourceUrl(language: 'en' | 'ja', title: string): string {
+  return `https://${language}.wikipedia.org/wiki/${encodeURIComponent(title).replace(/%20/g, '_')}`
+}
 
-  if (!concept.representativePage) return null
-  const { language, title } = concept.representativePage
+async function fetchWikipediaPageImage(
+  concept: Concept,
+  language: 'en' | 'ja',
+  title: string,
+  role: ImageRole,
+): Promise<Candidate | null> {
   const params = new URLSearchParams({
-    action: 'query', format: 'json', origin: '*', prop: 'pageimages',
+    action: 'query', format: 'json', origin: '*', prop: 'pageimages|info', inprop: 'url',
     piprop: 'thumbnail|name', pithumbsize: '1100', titles: title,
   })
   const data = await getJson<WikipediaResponse>(`https://${language}.wikipedia.org/w/api.php?${params}`)
   const page = Object.values(data.query?.pages ?? {})[0]
   const thumbnail = page?.thumbnail
   if (!thumbnail?.source) return null
-
   const fallbackUrl = getFallbackIllustrationUrl(concept)
   const candidate: Candidate = {
     url: thumbnail.source,
-    sourceUrl: `https://${language}.wikipedia.org/wiki/${encodeURIComponent(page.title ?? title).replace(/%20/g, '_')}`,
+    sourceUrl: page.fullurl ?? wikipediaSourceUrl(language, page.title ?? title),
     alt: `${concept.name}の しゃしん`,
-    kind: 'representative',
-    fallbackUrl,
+    kind: 'representative', role, fallbackUrl,
     title: page.pageimage ?? page.title ?? title,
     description: page.title ?? title,
-    width: thumbnail.width,
-    height: thumbnail.height,
+    width: thumbnail.width, height: thumbnail.height,
   }
   return isBadCandidate(candidate, concept) ? null : candidate
+}
+
+async function fetchCommonsFileImage(
+  concept: Concept,
+  fileTitle: string,
+  role: ImageRole,
+): Promise<Candidate | null> {
+  const params = new URLSearchParams({
+    action: 'query', format: 'json', origin: '*', prop: 'imageinfo',
+    titles: fileTitle, iiprop: 'url|mime|size', iiurlwidth: '1100',
+  })
+  const data = await getJson<CommonsResponse>(`${COMMONS_ENDPOINT}?${params}`)
+  const page = Object.values(data.query?.pages ?? {})[0]
+  const info = page?.imageinfo?.[0]
+  if (!info?.thumburl) return null
+  const fallbackUrl = getFallbackIllustrationUrl(concept)
+  const candidate: Candidate = {
+    url: info.thumburl, sourceUrl: info.descriptionurl ?? '',
+    alt: `${concept.name}の しゃしん`, kind: 'representative', role, fallbackUrl,
+    title: page.title ?? fileTitle, description: '',
+    width: info.thumbwidth, height: info.thumbheight,
+  }
+  return isBadCandidate(candidate, concept) ? null : candidate
+}
+
+export function getFallbackIllustration(concept: Concept): SearchImage {
+  const url = getFallbackIllustrationUrl(concept)
+  return {
+    url, sourceUrl: '', alt: `${concept.name}の わかりやすい え`,
+    kind: 'fallback', role: 'illustration', fallbackUrl: url,
+  }
+}
+
+export async function resolveConfiguredImage(concept: Concept, image: ConceptImage): Promise<SearchImage | null> {
+  try {
+    if (image.kind === 'builtin-illustration') return { ...getFallbackIllustration(concept), kind: 'illustration' }
+    if (image.kind === 'commons-file') return await fetchCommonsFileImage(concept, image.fileTitle, image.role)
+    return await fetchWikipediaPageImage(concept, image.language, image.title, image.role)
+  } catch {
+    return null
+  }
+}
+
+export async function getDictionaryImages(concept: Concept): Promise<SearchImage[]> {
+  const resolved = await Promise.all(concept.images.map((image) => resolveConfiguredImage(concept, image)))
+  const available = resolved.filter((image): image is SearchImage => Boolean(image))
+  const fallback = getFallbackIllustration(concept)
+  if (available.length === 0) available.push(fallback)
+  return available.filter((image, index, images) => images.findIndex((candidate) => candidate.url === image.url) === index).slice(0, 3)
+}
+
+export async function fetchWikipediaConceptImage(concept: Concept): Promise<Candidate | null> {
+  const params = new URLSearchParams({
+    action: 'query', format: 'json', origin: '*', generator: 'search',
+    gsrsearch: concept.name, gsrnamespace: '0', gsrlimit: '5',
+    prop: 'pageimages|info', inprop: 'url', piprop: 'thumbnail|name', pithumbsize: '1100',
+  })
+  const data = await getJson<WikipediaResponse>(`https://ja.wikipedia.org/w/api.php?${params}`)
+  const pages = Object.values(data.query?.pages ?? {}).sort((left, right) => (left.index ?? 999) - (right.index ?? 999))
+  for (const page of pages) {
+    if (!page.thumbnail?.source || page.title?.includes('曖昧さ回避')) continue
+    const fallbackUrl = getFallbackIllustrationUrl(concept)
+    const candidate: Candidate = {
+      url: page.thumbnail.source,
+      sourceUrl: page.fullurl ?? wikipediaSourceUrl('ja', page.title ?? concept.name),
+      alt: `${concept.name}の しゃしん`, kind: 'representative', role: 'discovered', fallbackUrl,
+      title: page.pageimage ?? page.title ?? concept.name,
+      description: page.title ?? '', width: page.thumbnail.width, height: page.thumbnail.height,
+    }
+    if (!isBadCandidate(candidate, concept)) return candidate
+  }
+  return null
 }
 
 export async function fetchImageCandidates(
@@ -142,20 +198,16 @@ export async function fetchImageCandidates(
   })
   const data = await getJson<CommonsResponse>(`${COMMONS_ENDPOINT}?${params}`)
   const fallbackUrl = getFallbackIllustrationUrl(concept)
-
   return Object.values(data.query?.pages ?? {}).flatMap((page) => {
     const info = page.imageinfo?.[0]
     if (!info?.thumburl || !info.mime?.startsWith('image/')) return []
     const candidate: Candidate = {
-      url: info.thumburl,
-      sourceUrl: info.descriptionurl ?? '',
+      url: info.thumburl, sourceUrl: info.descriptionurl ?? '',
       alt: `${concept.name}の ${kind === 'photo' ? 'しゃしん' : 'え'}`,
-      kind,
-      fallbackUrl,
+      kind, role: 'discovered', fallbackUrl,
       title: page.title?.replace(/^File:/, '') ?? query,
       description: plainText(info.extmetadata?.ImageDescription?.value),
-      width: info.thumbwidth,
-      height: info.thumbheight,
+      width: info.thumbwidth, height: info.thumbheight,
     }
     return isBadCandidate(candidate, concept) ? [] : [candidate]
   })
@@ -180,68 +232,48 @@ export function selectBestImages(candidates: Candidate[], limit = 3): SearchImag
     .map(({ title: _title, description: _description, width: _width, height: _height, ...image }) => image)
 }
 
-export function getFallbackIllustration(concept: Concept): SearchImage {
-  const url = getFallbackIllustrationUrl(concept)
-  return {
-    url,
-    sourceUrl: '',
-    alt: `${concept.name}の わかりやすい え`,
-    kind: 'fallback',
-    fallbackUrl: url,
-  }
-}
-
 async function keepVisualCandidates(candidates: Candidate[]): Promise<Candidate[]> {
   const checks = await Promise.all(candidates.slice(0, 8).map(async (candidate) => ({
-    candidate,
-    keep: candidate.kind === 'representative' || await hasLikelyVisualSubject(candidate.url),
+    candidate, keep: candidate.kind === 'representative' || await hasLikelyVisualSubject(candidate.url),
   })))
   return checks.filter(({ keep }) => keep).map(({ candidate }) => candidate)
 }
 
-// UIはこの関数だけを呼びます。外部取得がすべて失敗しても必ず1枚返します。
-export async function getDisplayImages(inputWord: string): Promise<{ concept: Concept; images: SearchImage[] }> {
-  const concept = resolveConcept(inputWord)
-  const candidates: Candidate[] = []
-
+async function getUnknownWordImages(concept: Concept): Promise<SearchImage[]> {
   try {
-    const representative = await fetchRepresentativeImage(concept)
-    // 信頼できる項目の代表画像が取れたら、質を優先してその1枚だけを使います。
-    if (representative) {
-      return { concept, images: selectBestImages([representative], 1) }
-    }
-  } catch {
-    // 次の意味付き画像検索へ進みます。
-  }
+    const wikipedia = await fetchWikipediaConceptImage(concept)
+    if (wikipedia) return [wikipedia, getFallbackIllustration(concept)]
+  } catch { /* Commonsへ進む */ }
 
+  const candidates: Candidate[] = []
   for (const query of concept.imageSearchQueries) {
     try {
       candidates.push(...await fetchImageCandidates(concept, query, 'photo'))
       if (candidates.length >= 8) break
-    } catch {
-      // 別の写真クエリを試します。
-    }
+    } catch { /* 別クエリへ進む */ }
   }
-
   let visualCandidates = await keepVisualCandidates(filterBadCandidates(candidates, concept))
-
-  if (visualCandidates.length < 3) {
+  if (visualCandidates.length < 2) {
     for (const query of concept.illustrationQueries) {
       try {
-        const illustrations = await fetchImageCandidates(concept, query, 'illustration', 5)
-        visualCandidates.push(...await keepVisualCandidates(illustrations))
-        if (visualCandidates.length >= 3) break
-      } catch {
-        // 最後は内蔵イラストへ進みます。
-      }
+        visualCandidates.push(...await keepVisualCandidates(await fetchImageCandidates(concept, query, 'illustration', 5)))
+        if (visualCandidates.length >= 2) break
+      } catch { /* 内蔵イラストへ進む */ }
     }
   }
-
-  const selected = selectBestImages(visualCandidates)
-  return { concept, images: selected.length > 0 ? selected : [getFallbackIllustration(concept)] }
+  const selected = selectBestImages(visualCandidates, 2)
+  return selected.length > 0 ? [...selected, getFallbackIllustration(concept)].slice(0, 3) : [getFallbackIllustration(concept)]
 }
 
-// 既存の呼び出しとの互換用。新規コードでは getDisplayImages() を使います。
+export async function getDisplayImagesForConcept(concept: Concept): Promise<SearchImage[]> {
+  return concept.registered ? getDictionaryImages(concept) : getUnknownWordImages(concept)
+}
+
+export async function getDisplayImages(inputWord: string): Promise<{ concept: Concept; images: SearchImage[] }> {
+  const concept = resolveConcept(inputWord)
+  return { concept, images: await getDisplayImagesForConcept(concept) }
+}
+
 export async function searchImages(keyword: string): Promise<SearchImage[]> {
   return (await getDisplayImages(keyword)).images
 }

@@ -1,6 +1,6 @@
 import type { Concept, ConceptCategory } from '../lib/words'
 
-const COLORS: Record<ConceptCategory, [string, string]> = {
+const COLORS: Partial<Record<ConceptCategory, [string, string]>> = {
   'どうぶつ': ['#dff3e8', '#55ad84'],
   'たべもの': ['#fff0cf', '#f2ad3d'],
   'どうぐ': ['#e2f1fa', '#45a4c8'],
@@ -9,6 +9,8 @@ const COLORS: Record<ConceptCategory, [string, string]> = {
   'ひとに かかわる もの': ['#ffe7eb', '#e8788d'],
   'いえに ある もの': ['#f0e8ff', '#9a78c7'],
 }
+
+const DEFAULT_COLORS: [string, string] = ['#edf1f5', '#7d91a5']
 
 const wateringCan = `
   <g transform="translate(86 95)" fill="none" stroke="#206b82" stroke-width="15" stroke-linejoin="round" stroke-linecap="round">
@@ -20,7 +22,7 @@ const wateringCan = `
   </g>`
 
 function svgFor(concept: Concept): string {
-  const [background, accent] = COLORS[concept.category]
+  const [background, accent] = COLORS[concept.category] ?? DEFAULT_COLORS
   const subject = concept.normalizedWord === 'じょうろ'
     ? wateringCan
     : `<text x="200" y="258" text-anchor="middle" font-size="185" font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif">${concept.fallbackIcon}</text>`

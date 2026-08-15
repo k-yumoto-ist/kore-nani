@@ -11,7 +11,7 @@ describe('normalizeWord / resolveConcept', () => {
     expect(result.normalizedWord).toBe('いぬ')
     expect(result.canonicalLabel).toBe('犬')
     expect(result.category).toBe('どうぶつ')
-    expect(result.imageSearchQueries[0]).toContain('dog')
+    expect(result.imageSearchQueries[0].toLowerCase()).toContain('dog')
   })
 
   it('別の呼び方も見つける', () => {

@@ -1,0 +1,81 @@
+{
+  "checkedAt": "2026-08-15T12:15:06.301Z",
+  "total": 480,
+  "passed": 474,
+  "failed": 6,
+  "failures": [
+    {
+      "word": "ぶらんこ",
+      "label": "ブランコ",
+      "title": "Playground swing",
+      "category": "こうえん・そと",
+      "file": "outdoors.ts",
+      "resolvedTitle": "Playground swing",
+      "fileTitle": "",
+      "thumbnailUrl": "",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Playground_swing",
+      "ok": false
+    },
+    {
+      "word": "すずり",
+      "label": "すずり",
+      "title": "Chinese inkstone",
+      "category": "ぶんぼうぐ",
+      "file": "stationery.ts",
+      "resolvedTitle": "Inkstone",
+      "fileTitle": "File:East_Asian_calligraphy_scheme_01-en.svg",
+      "thumbnailUrl": "https://upload.wikimedia.org/wikipedia/commons/thumb/2/29/East_Asian_calligraphy_scheme_01-en.svg/960px-East_Asian_calligraphy_scheme_01-en.svg.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Inkstone",
+      "ok": false,
+      "error": "forbidden metadata keyword"
+    },
+    {
+      "word": "くぎぬき",
+      "label": "くぎぬき",
+      "title": "Nail puller (tool)",
+      "category": "どうぐ",
+      "file": "tools.ts",
+      "resolvedTitle": "Nail puller (tool)",
+      "fileTitle": "",
+      "thumbnailUrl": "",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Nail_puller_(tool)",
+      "ok": false
+    },
+    {
+      "word": "きり",
+      "label": "きり",
+      "title": "Awl (tool)",
+      "category": "どうぐ",
+      "file": "tools.ts",
+      "resolvedTitle": "Awl (tool)",
+      "fileTitle": "",
+      "thumbnailUrl": "",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Awl_(tool)",
+      "ok": false
+    },
+    {
+      "word": "すなばせっと",
+      "label": "すなばせっと",
+      "title": "Beach toy",
+      "category": "おもちゃ",
+      "file": "toys.ts",
+      "resolvedTitle": "Beach toy",
+      "fileTitle": "",
+      "thumbnailUrl": "",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Beach_toy",
+      "ok": false
+    },
+    {
+      "word": "ままごときっちん",
+      "label": "ままごとキッチン",
+      "title": "Toy kitchen",
+      "category": "おもちゃ",
+      "file": "toys.ts",
+      "resolvedTitle": "Toy kitchen",
+      "fileTitle": "",
+      "thumbnailUrl": "",
+      "sourceUrl": "https://en.wikipedia.org/wiki/Toy_kitchen",
+      "ok": false
+    }
+  ]
+}

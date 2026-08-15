@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "test": "vitest run",
+    "dictionary:suggest": "node scripts/generateDictionary.mjs",
+    "dictionary:validate-images": "node scripts/validateDictionaryImages.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
