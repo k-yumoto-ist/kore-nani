@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from 'react'
-import { findWord, type WordEntry } from './lib/words'
-import { searchImages, type SearchImage } from './services/imageSearch'
+import { resolveConcept, type WordEntry } from './lib/words'
+import { getDisplayImages, getFallbackIllustration, type SearchImage } from './services/imageSearch'
 
 type Screen = 'home' | 'input' | 'listening' | 'loading' | 'result' | 'voice-error'
 
@@ -9,25 +9,23 @@ export default function App() {
   const [input, setInput] = useState('')
   const [word, setWord] = useState<WordEntry | null>(null)
   const [images, setImages] = useState<SearchImage[]>([])
-  const [imageFailed, setImageFailed] = useState(false)
   const recognitionRef = useRef<SpeechRecognition | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => () => recognitionRef.current?.abort(), [])
 
   const runSearch = async (rawKeyword: string) => {
-    const entry = findWord(rawKeyword)
-    if (!entry.name) return
-    setWord(entry)
+    if (!rawKeyword.trim()) return
     setImages([])
-    setImageFailed(false)
     setScreen('loading')
     try {
-      const found = await searchImages(entry.imageQuery)
-      setImages(found)
-      setImageFailed(found.length === 0)
+      const result = await getDisplayImages(rawKeyword)
+      setWord(result.concept)
+      setImages(result.images)
     } catch {
-      setImageFailed(true)
+      const concept = resolveConcept(rawKeyword)
+      setWord(concept)
+      setImages([getFallbackIllustration(concept)])
     }
     setScreen('result')
   }
@@ -162,15 +160,20 @@ export default function App() {
             <div className={`image-grid image-count-${images.length}`}>
               {images.map((image, index) => (
                 <figure key={image.url} className={index === 0 ? 'main-image' : ''}>
-                  <img src={image.url} alt={`${word.name}の しゃしん ${index + 1}`} onError={(event) => { event.currentTarget.closest('figure')?.remove() }} />
+                  <img
+                    src={image.url}
+                    alt={image.alt}
+                    onError={(event) => {
+                      if (event.currentTarget.dataset.fallbackApplied !== 'true') {
+                        event.currentTarget.dataset.fallbackApplied = 'true'
+                        event.currentTarget.src = image.fallbackUrl
+                      }
+                    }}
+                  />
                   {image.sourceUrl && <a href={image.sourceUrl} target="_blank" rel="noreferrer" aria-label="しゃしんの じょうほう">ⓘ</a>}
                 </figure>
               ))}
             </div>
-          )}
-
-          {imageFailed && (
-            <div className="no-image" role="status"><span aria-hidden="true">🖼️</span>しゃしんが<br />みつからなかったよ</div>
           )}
 
           <button className="speak-button" onClick={speak}>🔊&nbsp; きいてみる</button>
