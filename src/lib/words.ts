@@ -53,6 +53,23 @@ export function findConceptMatches(value: string): Concept[] {
   return CONCEPTS.filter((concept) => aliasesFor(concept).includes(normalized))
 }
 
+/**
+ * 「くまの あしあと」「きんいろの まきげ」のような探し絵の言い方から、
+ * 文末にある具体名詞を安全に拾う。複数の意味に当たる場合は呼び出し側で選ばせる。
+ */
+export function findCoreConceptMatches(value: string): Concept[] {
+  const normalized = normalizeConceptInput(value)
+  if (!normalized) return []
+  const matches = CONCEPTS.flatMap((concept) => aliasesFor(concept)
+    .filter((alias) => alias.length >= 2 && normalized.endsWith(alias))
+    .map((alias) => ({ concept, alias })))
+  const longest = Math.max(0, ...matches.map(({ alias }) => alias.length))
+  return matches
+    .filter(({ alias }) => alias.length === longest)
+    .map(({ concept }) => concept)
+    .filter((concept, index, all) => all.findIndex((item) => item.id === concept.id) === index)
+}
+
 export function findSimilarConcepts(value: string, limit = 3): Concept[] {
   const normalized = normalizeConceptInput(value)
   if (!normalized) return []
@@ -98,6 +115,9 @@ export function resolveWord(value: string): WordResolution {
   const matches = findConceptMatches(value)
   if (matches.length === 1) return { kind: 'exact', concept: matches[0] }
   if (matches.length > 1) return { kind: 'ambiguous', concepts: matches }
+  const coreMatches = findCoreConceptMatches(value)
+  if (coreMatches.length === 1) return { kind: 'exact', concept: coreMatches[0] }
+  if (coreMatches.length > 1) return { kind: 'ambiguous', concepts: coreMatches }
   return { kind: 'unknown', concept: createUnknownConcept(value), suggestions: findSimilarConcepts(value) }
 }
 

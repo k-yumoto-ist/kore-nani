@@ -52,6 +52,7 @@ function DictionaryCard({ concept }: { concept: Concept }) {
 export default function DevDictionary() {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('すべて')
+  const [pictureBookOnly, setPictureBookOnly] = useState(false)
   const [page, setPage] = useState(0)
   const pageSize = 60
   const categories = useMemo(() => ['すべて', ...new Set(CONCEPTS.map((concept) => concept.category))], [])
@@ -60,10 +61,11 @@ export default function DevDictionary() {
     const normalized = normalizeWord(query)
     return CONCEPTS.filter((concept) =>
       (category === 'すべて' || concept.category === category)
+      && (!pictureBookOnly || concept.pictureBookPriority)
       && (!normalized || [concept.name, concept.canonicalLabel, ...concept.synonyms]
         .some((value) => normalizeWord(value).includes(normalized))),
     )
-  }, [category, query])
+  }, [category, pictureBookOnly, query])
   const pageCount = Math.max(1, Math.ceil(visibleConcepts.length / pageSize))
   const pageConcepts = visibleConcepts.slice(page * pageSize, (page + 1) * pageSize)
 
@@ -81,6 +83,10 @@ export default function DevDictionary() {
         <select value={category} onChange={(event) => { setCategory(event.target.value); setPage(0) }}>
           {categories.map((item) => <option key={item}>{item}</option>)}
         </select>
+        <label className="dictionary-priority-filter">
+          <input type="checkbox" checked={pictureBookOnly} onChange={(event) => { setPictureBookOnly(event.target.checked); setPage(0) }} />
+          絵本の重要語だけ
+        </label>
       </div>
       <section className="dictionary-grid">
         {pageConcepts.map((concept) => <DictionaryCard key={concept.id} concept={concept} />)}

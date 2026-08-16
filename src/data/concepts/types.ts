@@ -16,4 +16,5 @@ export type ConceptDefinition = {
   imageSearchQueries: string[]
   illustrationQueries: string[]
   fallbackIcon: string
+  pictureBookPriority?: boolean
 }

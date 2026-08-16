@@ -35,24 +35,24 @@ describe('60 representative dictionary words', () => {
 
 describe('whole visual dictionary quality', () => {
   it('keeps hundreds of live-verified representative images as fixed Commons files', () => {
-    expect(Object.keys(VERIFIED_IMAGES).length).toBeGreaterThanOrEqual(450)
+    expect(Object.keys(VERIFIED_IMAGES).length).toBeGreaterThanOrEqual(690)
     for (const { fileTitle } of Object.values(VERIFIED_IMAGES)) {
       expect(fileTitle).toMatch(/^File:/)
       expect(fileTitle).not.toMatch(BAD_IMAGE_WORDS)
     }
   })
 
-  it('contains about 500 balanced concrete nouns with unique ids', () => {
-    expect(conceptDictionaryStats.count).toBeGreaterThanOrEqual(470)
-    expect(conceptDictionaryStats.count).toBeLessThanOrEqual(520)
-    expect(Object.keys(conceptDictionaryStats.categories).length).toBeGreaterThanOrEqual(13)
+  it('contains 750–850 balanced concrete nouns with unique ids', () => {
+    expect(conceptDictionaryStats.count).toBeGreaterThanOrEqual(750)
+    expect(conceptDictionaryStats.count).toBeLessThanOrEqual(850)
+    expect(Object.keys(conceptDictionaryStats.categories).length).toBeGreaterThanOrEqual(20)
     expect(conceptDictionaryStats.duplicateIds).toEqual([])
     expect(new Set(conceptDictionaryStats.duplicateNormalizedWords)).toEqual(new Set(['はし', 'あめ', 'きり']))
   })
 
   it('gives every word a primary visual, alternate illustration, and child-facing description', () => {
     const fixedCount = CONCEPT_DEFINITIONS.filter((concept) => concept.images.some((image) => image.role === 'primary' && image.kind === 'commons-file')).length
-    expect(fixedCount).toBeGreaterThanOrEqual(456)
+    expect(fixedCount).toBeGreaterThanOrEqual(Math.round(CONCEPT_DEFINITIONS.length * 0.95))
     for (const concept of CONCEPT_DEFINITIONS) {
       expect(concept.images.some((image) => image.role === 'primary'), concept.id).toBe(true)
       expect(concept.images.some((image) => image.role === 'illustration'), concept.id).toBe(true)

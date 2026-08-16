@@ -15,22 +15,27 @@ import { people } from './people'
 import { buildings } from './buildings'
 import { nature } from './nature'
 import { toys } from './toys'
+import { pictureBook } from './pictureBook'
 import type { ConceptDefinition } from './types'
 import { VERIFIED_IMAGES } from './verifiedImages'
+import { MANUAL_VERIFIED_IMAGES } from './manualVerifiedImages'
 
 const rawConceptDefinitions: ConceptDefinition[] = [
   ...animals, ...insects, ...seaCreatures, ...foods, ...vegetables,
   ...tools, ...stationery, ...vehicles, ...household, ...kitchen,
-  ...clothes, ...outdoors, ...plants, ...people, ...buildings, ...nature, ...toys,
+  ...clothes, ...outdoors, ...plants, ...people, ...buildings, ...nature, ...toys, ...pictureBook,
 ]
+
+const PICTURE_BOOK_WORDS = new Set(['かめ','りす','うさぎ','どんぐり','かご','はちみつ','ぽっと','あしあと','ぼたん','こうもり','とんぼ','なべ','ぼうし','つりざお','べっど','まきげ','かえる','ようせい','おうじさま','おひめさま','しゅもくざめ','はんまー','はさみ','はんせん','かびん','たつのおとしご','ろぶすたー','たいほう','りーる','ひとで','いかり','くし','ごぶりん','ねずみ','びっくりばこ','がちょう','べる','たいこ','ろば','おおかみ','へいたい','ばれりーな','いと'])
 
 const usedIds = new Set<string>()
 export const CONCEPT_DEFINITIONS: ConceptDefinition[] = rawConceptDefinitions.map((sourceConcept) => {
   const concept = {
     ...sourceConcept,
+    ...(PICTURE_BOOK_WORDS.has(sourceConcept.normalizedWord) ? { pictureBookPriority: true } : {}),
     images: sourceConcept.images.map((image) => {
       if (image.kind !== 'wikipedia-page') return image
-      const verified = VERIFIED_IMAGES[image.title]
+      const verified = MANUAL_VERIFIED_IMAGES[image.title] ?? VERIFIED_IMAGES[image.title]
       return verified
         ? { kind: 'commons-file' as const, role: image.role, fileTitle: verified.fileTitle }
         : image
