@@ -27,4 +27,4 @@ npm run dev
 
 `npm run dictionary:validate-images` は全語のWikipedia/Wikidata代表画像を再照合し、固定Commonsファイル一覧と `scripts/dictionary-image-report.json` を更新します。
 
-音声入力はブラウザの Web Speech API、読み上げは Speech Synthesis API を利用します。音声認識に未対応のブラウザでは、ひらがな入力画面へ案内します。
+音声入力はブラウザの Web Speech API、読み上げは Speech Synthesis API を利用します。音声認識に未対応、または認識サービス本体を利用できないブラウザ（FireタブレットのSilkなど）では、技術的なエラーを表示せず、ひらがな入力画面へ案内します。

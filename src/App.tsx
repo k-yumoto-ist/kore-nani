@@ -2,8 +2,9 @@ import { FormEvent, useEffect, useRef, useState } from 'react'
 import { resolveWord, type WordEntry } from './lib/words'
 import { getDisplayImagesForConcept, getFallbackIllustration, type SearchImage } from './services/imageSearch'
 import DevDictionary from './components/DevDictionary'
+import { isVoiceServiceUnavailable } from './lib/speechRecognition'
 
-type Screen = 'home' | 'input' | 'listening' | 'loading' | 'result' | 'voice-error' | 'choices'
+type Screen = 'home' | 'input' | 'listening' | 'loading' | 'result' | 'voice-error' | 'voice-unavailable' | 'choices'
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>('home')
@@ -13,6 +14,7 @@ export default function App() {
   const [imageIndex, setImageIndex] = useState(0)
   const [choices, setChoices] = useState<WordEntry[]>([])
   const [choiceTitle, setChoiceTitle] = useState('どっちかな？')
+  const [voiceUnavailable, setVoiceUnavailable] = useState(false)
   const [locationHash, setLocationHash] = useState(() => window.location.hash)
   const recognitionRef = useRef<SpeechRecognition | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -58,8 +60,8 @@ export default function App() {
   const startVoiceSearch = () => {
     const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition
     if (!Recognition) {
-      setScreen('input')
-      window.setTimeout(() => inputRef.current?.focus(), 100)
+      setVoiceUnavailable(true)
+      setScreen('voice-unavailable')
       return
     }
 
@@ -73,10 +75,21 @@ export default function App() {
       if (transcript) void runSearch(transcript, true)
       else setScreen('voice-error')
     }
-    recognition.onerror = () => setScreen('voice-error')
+    recognition.onerror = (event) => {
+      if (event.error === 'aborted') return
+      if (isVoiceServiceUnavailable(event.error)) {
+        setVoiceUnavailable(true)
+        setScreen('voice-unavailable')
+        return
+      }
+      setScreen('voice-error')
+    }
     recognition.onend = () => { recognitionRef.current = null }
     setScreen('listening')
-    try { recognition.start() } catch { setScreen('voice-error') }
+    try { recognition.start() } catch {
+      setVoiceUnavailable(true)
+      setScreen('voice-unavailable')
+    }
   }
 
   const submit = (event: FormEvent) => {
@@ -145,7 +158,7 @@ export default function App() {
           <button className="back-button" onClick={goHome} aria-label="おうちに もどる">‹</button>
           <div className="small-icon" aria-hidden="true">⌨️</div>
           <h1 id="input-title">なまえを<br />いれてね</h1>
-          {!window.SpeechRecognition && !window.webkitSpeechRecognition && (
+          {voiceUnavailable || (!window.SpeechRecognition && !window.webkitSpeechRecognition) && (
             <p className="hint">こえが つかえないから<br />ここに いれてね</p>
           )}
           <form onSubmit={submit} className="search-form">
@@ -192,6 +205,19 @@ export default function App() {
         </section>
       )}
 
+      {screen === 'voice-unavailable' && (
+        <section className="screen center-screen" aria-labelledby="voice-unavailable-title">
+          <div className="small-icon" aria-hidden="true">⌨️</div>
+          <h1 id="voice-unavailable-title">こえが つかえないよ</h1>
+          <p className="prompt">ここに いれて<br />さがしてね</p>
+          <button className="search-button retry-button" onClick={() => {
+            setScreen('input')
+            window.setTimeout(() => inputRef.current?.focus(), 100)
+          }}>⌨️&nbsp; ひらがなで さがす</button>
+          <button className="text-link-button" onClick={goHome}>おうちに もどる</button>
+        </section>
+      )}
+
       {screen === 'choices' && (
         <section className="screen choices-screen" aria-labelledby="choices-title">
           <button className="back-button" onClick={goHome} aria-label="おうちに もどる">‹</button>
@@ -235,12 +261,14 @@ export default function App() {
             </div>
           )}
 
-          {images.length > 1 && (
-            <button className="change-image-button" onClick={() => setImageIndex((current) => (current + 1) % images.length)}>
-              🔄&nbsp; ちがう えをみる
-            </button>
-          )}
-          <button className="speak-button" onClick={speak}>🔊&nbsp; きいてみる</button>
+          <div className={`result-actions ${images.length > 1 ? '' : 'result-actions-single'}`}>
+            {images.length > 1 && (
+              <button className="change-image-button" onClick={() => setImageIndex((current) => (current + 1) % images.length)}>
+                🔄&nbsp; ちがう えをみる
+              </button>
+            )}
+            <button className="speak-button" onClick={speak}>🔊&nbsp; きいてみる</button>
+          </div>
           <p className="description">{word.description}</p>
           <button className="home-button" onClick={goHome}>🏠&nbsp; もういちど さがす</button>
         </section>
